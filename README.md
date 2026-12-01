@@ -62,9 +62,9 @@ flowchart LR
 | 0x204 | GPS_NAV_STATUS | 상위 → TC275 | 경로 점 번호, 경로 이탈 (기록용) |
 | 0x101 | STEERING_STATUS | TC275 → 상위 | 조향 현재각, 목표각, 포텐셔미터 값 |
 | 0x102 | DRIVE_STATUS | TC275 → 상위 | 엔코더, rpm, PWM |
-| 0x104 | DIAG_STATUS | TC275 → 상위 | **실제 적용 정지 모드**, 고장 비트, 전압, 순번 에코 |
+| 0x104 | DIAG_STATUS | TC275 → 상위 | **펌웨어가 실제로 적용한 정지 방식(꺼짐/코스팅/유지)**, 고장 비트, 전압, 순번 에코 |
 
-- `DIAG_STATUS`: 송신한 정지 모드의 펌웨어 적용 여부 확인 수단 부재로 추가
+- `DIAG_STATUS`: 0x200으로 송신한 정지 모드(일반/평지 정지/경사 정지)를 펌웨어가 실제로 어떻게 적용했는지 확인할 수단이 없어 추가
 - Arbiter에서 요청값과 적용값을 비교하여 불일치 기록. 로그에서 평지 정지 요청이 유지 모드로 적용된 사례 확인
 
 ---
@@ -106,6 +106,51 @@ flowchart LR
 | `traffic_light` | OAK-D + YOLO 신호등 인식 | 팀원 개발 |
 | `t_parking`, `parallel_parking`, `parking_bridge` | T자·평행 주차 | 팀원 개발 |
 | `zed-ros2-wrapper`, `rplidar_ros`, `ydlidar_ros2_driver`, `handsfree_ros2_imu` | 센서 드라이버 | 외부 오픈소스 |
+
+## 코드 가이드
+
+직접 개발한 핵심 코드의 위치와 역할. 링크는 해당 함수 위치로 이동.
+
+### Arbiter — [`arbiter_node.py`](src/waypoint_follower/waypoint_follower/arbiter_node.py)
+
+| 함수 | 역할 |
+|---|---|
+| [`on_timer`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/arbiter_node.py#L799) | 20 Hz 메인 루프. 이벤트 구간 판정 → 주행원 선택 → CAN 송신 |
+| [`parse_event_zones`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/arbiter_node.py#L162) / [`_zone_at`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/arbiter_node.py#L732) | `'시작:끝:종류'` 형식 이벤트 구간 파싱, 현재 경로 점 번호의 구간 판정 |
+| [`_fresh`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/arbiter_node.py#L713) | 입력 토픽 갱신 시각 확인 (기준 시간 초과 시 배제) |
+| [`_camera_deviation_ok`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/arbiter_node.py#L744) | 카메라 주행 중 GPS 기준 경로 이탈 감시, 초과 시 GPS로 전환 |
+| [`_gps_priority_settled_steer`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/arbiter_node.py#L1291) | GPS 전용 구간 진입 시 직전 송신값에서 GPS 값으로 서서히 전환 (블렌딩) |
+| [`_send_true_deg`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/arbiter_node.py#L1457) / [`_log_can`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/arbiter_node.py#L1472) | 조향 한계 적용 후 CAN 송신, 선택 결과 CSV 기록 |
+| [`_poll_diag_status`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/arbiter_node.py#L1516) | 0x104 수신, 요청 정지 모드와 적용 정지 모드 비교 및 불일치 기록 |
+
+### CAN 드라이버 — [`can_driver.py`](src/waypoint_follower/waypoint_follower/can_driver.py), [`henes_can.dbc`](src/waypoint_follower/henes_can.dbc)
+
+| 함수 | 역할 |
+|---|---|
+| [`make_control_data`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/can_driver.py#L77) / [`send_control_true_deg`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/can_driver.py#L96) | 0x200 패킹. 실제 조향각을 펌웨어 스케일로 환산(최대 14.3° ↔ 펌웨어 30) 후 송신 |
+| [`send_control_meta`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/can_driver.py#L174) / [`send_gps_nav_status`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/can_driver.py#L209) | 0x203, 0x204 기록·진단용 메시지 송신 |
+| [`poll_feedback`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/can_driver.py#L141) / [`parse_diag_status`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/can_driver.py#L218) | 0x101, 0x102, 0x104 수신 및 해석 |
+
+### GPS 경로 추종 — [`waypoint_follower_node.py`](src/waypoint_follower/waypoint_follower/waypoint_follower_node.py), [`stanley_controller.py`](src/waypoint_follower/waypoint_follower/stanley_controller.py)
+
+| 함수 | 역할 |
+|---|---|
+| [`on_fix`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/waypoint_follower_node.py#L500) | GPS 수신, 로컬 좌표 변환, 위치 이력 갱신 |
+| [`_filter_gps_signal`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/waypoint_follower_node.py#L283) | 순간적인 GPS 위치 튐 제거 (연속 발생 시 실제 이동으로 수용) |
+| [`_smoothed_heading`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/waypoint_follower_node.py#L313) | 지나온 위치들로 거리 가중 평균 헤딩 산출 (최대 0.75 m 구간) |
+| [`stanley_control`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/stanley_controller.py#L72) | 최근접 경로 점 기준 Stanley 조향 계산, 코너 선행 조향 |
+| [`_curvature_scaled_rpm`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/waypoint_follower_node.py#L395) | 전방 경로 곡률에 따른 감속 |
+| [`on_timer`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/waypoint_follower_node.py#L561) / [`save_drive_log`](https://github.com/jsw0205/fma/blob/portfolio/src/waypoint_follower/waypoint_follower/waypoint_follower_node.py#L655) | 조향·속도 토픽 발행(Arbiter 입력), 주행 로그 CSV 저장 |
+
+### 기타
+
+| 파일 | 역할 |
+|---|---|
+| [`waypoint_recorder_node.py`](src/waypoint_follower/waypoint_follower/waypoint_recorder_node.py) | 주행하며 GPS 경로 기록 |
+| [`geo_utils.py`](src/waypoint_follower/waypoint_follower/geo_utils.py) | 위경도 → 로컬 좌표 변환 |
+| [`rtk_bridge.py.example`](src/rtk_bridge/rtk_bridge.py.example) | NTRIP 접속 후 RTCM 보정 데이터를 GPS 시리얼로 중계 |
+| [`post_gps_drive.launch.py`](src/waypoint_follower/launch/post_gps_drive.launch.py) | GPS 제외 전체 노드 통합 실행 (Arbiter, 카메라, LiDAR, 신호등, 주차) |
+| [`f9p_rover.launch.py`](src/f9p_bringup/launch/f9p_rover.launch.py) | GPS 드라이버 + RTK 중계 실행 |
 
 ## 실행
 

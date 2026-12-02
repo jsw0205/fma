@@ -143,7 +143,7 @@ normal(0)과 hill(2)이 이 enum에서 구분이 안 되는 건 확인/의도된
 
 **펌웨어 쪽**: `Can_Comms.c`의 `Can_Comms_SendDiagStatus()`가 `0x101`/`0x102`와
 같은 제어 주기로 `0x104`를 송신함(2026-08-16 CANoe 로그로 확인).
-`supply_voltage_mV`는 미구현 예약 필드라 항상 0.
+`supply_voltage_mV`는 미구현이라 항상 0.
 
 ---
 

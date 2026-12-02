@@ -420,8 +420,7 @@ class ArbiterNode(Node):
         # Timed "stop" zone hold state - see on_timer's override check +
         # the "stop" branch. 2026-08-18 rewrite: hold_sec used to only be
         # honored while idx stayed inside the zone (_zone_at only returns
-        # "stop" there) - at higher speed the vehicle coasted (no real
-        # firmware hill-hold yet) past a single-waypoint-wide zone in
+        # "stop" there) - at higher speed the vehicle coasted past a single-waypoint-wide zone in
         # ~0.4s, far short of hold_sec=3, so the hold got cut short every
         # time. Now purely time-based once started: _stop_hold_active_until
         # forces the stop command every tick regardless of idx/zone until
@@ -1077,9 +1076,9 @@ class ArbiterNode(Node):
             # Time-based hold in progress (started on an earlier tick,
             # possibly while idx was still in the zone - doesn't matter
             # now) - see _stop_hold_active_until's declaration comment.
-            # enable=1 (not 0): testing the hypothesis that hill-hold needs
-            # the motor actively engaged (torque against gravity, target
-            # rpm=0) rather than fully disabled/freewheeling.
+            # enable=1 (not 0): the firmware hold mode only acts while the
+            # motor is enabled (it corrects PWM to keep the stopped
+            # position); enable=0 would just freewheel.
             self._send_true_deg(
                 0.0, 0.0, 1, 2, "event_zone_stop_timed",
                 f"event_zone(stop, idx={self.gps_idx}) holding (time-based, "
@@ -1129,9 +1128,8 @@ class ArbiterNode(Node):
                 # above) for the full hold_sec regardless of idx/zone from
                 # here on, even if the vehicle coasts out of this
                 # single-waypoint-wide zone in well under hold_sec (real
-                # problem confirmed 2026-08-18: no actual firmware
-                # hill-hold yet, so the vehicle just keeps rolling under
-                # gravity/momentum and used to exit the idx range - and
+                # problem seen 2026-08-18: while the vehicle is still
+                # moving it used to exit the idx range - and
                 # therefore this branch - in a fraction of a second).
                 self._stop_hold_active_until = self.get_clock().now() + Duration(
                     seconds=hold_sec

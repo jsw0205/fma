@@ -135,31 +135,29 @@ normal(0)과 hill(2)이 이 enum에서 구분이 안 되는 건 확인/의도된
 | 1 | ~~FAULT_POT_SENSOR~~ | **드롭 (2026-08-15)** — 급커브에서 정상적으로 풀락 근처까지 자주 가는 코스 특성상, 마진을 감으로 잡아 오탐 위험이 있어 요청 취소. 상수는 `can_driver.py`에 남겨두되 항상 0으로 보내면 됨 |
 | 2 | FAULT_ENCODER_SENSOR | 엔코더 이상 (미구현, 항상 0) |
 | 3 | FAULT_WATCHDOG_TRIP | 워치독 발동 (미구현 - 워치독 자체가 disable돼있음, 항상 0) |
-| 4 | FAULT_UNDERVOLTAGE | 공급전압 저하 (미구현 - 전압 측정 ADC 채널 없음, 항상 0) |
+| 4 | FAULT_UNDERVOLTAGE | 공급전압 저하 (미구현, 항상 0) |
 
 **`applied_stop_mode`가 제일 중요한 필드** — `0x200`으로 보낸 `stop_mode`와
 이 값이 다르면, "명령은 보냈는데 펌웨어가 안 따른" 경우를 CAN 로그 하나로
 바로 잡아낼 수 있음 (이번 세션 판막 버그가 딱 이 케이스였음).
 
-**펌웨어 쪽 구현 필요**: AURIX가 `0x104`를 주기적으로(예: 20ms마다,
-`0x101`/`0x102`랑 같은 주기) 쏘도록 `Can_Comms.c`에 추가해야 함. 이건 별도
-Windows 레포(펌웨어)라 이 세션에서 못 건드림 — 위 레이아웃 그대로 펌웨어
-담당자한테 넘기면 됨.
+**펌웨어 쪽**: `Can_Comms.c`의 `Can_Comms_SendDiagStatus()`가 `0x101`/`0x102`와
+같은 제어 주기로 `0x104`를 송신함(2026-08-16 CANoe 로그로 확인).
+`supply_voltage_mV`는 미구현 예약 필드라 항상 0.
 
 ---
 
 ## 호스트 쪽 구현 현황
 
 - **`can_driver.py`**: `make_control_meta_data`/`send_control_meta`(TX 0x203),
-  `parse_diag_status`(RX 0x104 파싱, 아직 실제로 들어오는 데이터는 없음) 추가됨.
+  `parse_diag_status`(RX 0x104 파싱) 추가됨.
 - **`arbiter_node.py`**: 실제 CAN을 보내는 모든 지점(`_send_true_deg`,
   avoid 직접전송, parking relay)에서 `_log_can()`을 거치는데, 이 함수가
   이제 (a) `~/.ros/arbiter_logs/arbiter_can_<시각>.csv`에 CSV로 남기고
   (b) 동시에 `0x203` CONTROL_META를 실제로 CAN에 쏨. 카테고리 문자열 →
   `controller_id` 매핑은 `_controller_id_for_category()`.
-- **`0x104` 수신**: 아직 host 쪽에서 안 읽음 — 펌웨어가 실제로 쏘기 시작하면
-  `parse_diag_status()`로 바로 파싱 가능하지만, 그걸 누가 폴링해서 뭘 할지
-  (arbiter가 직접 읽을지, 별도 로거 노드를 만들지)는 아직 미정.
+- **`0x104` 수신**: arbiter의 `_poll_diag_status()`가 받아서
+  `applied_stop_mode` 불일치를 경고 로그로 남김.
 
 ## CANoe 채널 구성 (참고)
 

@@ -46,8 +46,7 @@ CONTROLLER_EVENT_PARKING_RIGHT_WAIT = 14
 CONTROLLER_UNKNOWN = 255
 
 # DIAG_STATUS_ID's fault_flags byte (bitfield) - firmware sets these, host
-# only reads. Not yet implemented on the firmware side (separate repo) -
-# parse_diag_status() below is ready to receive it once it is.
+# only reads (parse_diag_status() below).
 FAULT_COMM_TIMEOUT = 1 << 0
 FAULT_POT_SENSOR = 1 << 1
 FAULT_ENCODER_SENSOR = 1 << 2
@@ -222,10 +221,10 @@ def parse_diag_status(data):
     # 2026-08 judder investigation this was designed after), byte1:
     # fault_flags (FAULT_* bitfield), byte2-3: steer_pwm_duty, byte4-5:
     # supply_voltage_mV, byte6: rx_seq_echo, byte7: unused.
-    # Firmware confirmed actually sending this as of the 2026-08-16
-    # CANoe log (Logging_2.asc) - supply_voltage_mV was always 0 in that
-    # log though (unwired/stub suspected, ask firmware team), and
-    # fault_flags never nonzero. See README_CAN_PROTOCOL.md.
+    # Sent by the firmware (Can_Comms_SendDiagStatus), confirmed in the
+    # 2026-08-16 CANoe log (Logging_2.asc). supply_voltage_mV is an
+    # unimplemented reserved field (always 0); fault_flags was never
+    # nonzero in that log. See README_CAN_PROTOCOL.md.
     (applied_stop_mode, fault_flags, steer_pwm_duty, supply_voltage_mV,
      rx_seq_echo, _reserved) = struct.unpack("<BBhHBB", data)
     return {

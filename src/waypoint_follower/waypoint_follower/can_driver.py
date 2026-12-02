@@ -223,7 +223,7 @@ def parse_diag_status(data):
     # supply_voltage_mV, byte6: rx_seq_echo, byte7: unused.
     # Sent by the firmware (Can_Comms_SendDiagStatus), confirmed in the
     # 2026-08-16 CANoe log (Logging_2.asc). supply_voltage_mV is an
-    # unimplemented reserved field (always 0); fault_flags was never
+    # not implemented (always 0); fault_flags was never
     # nonzero in that log. See README_CAN_PROTOCOL.md.
     (applied_stop_mode, fault_flags, steer_pwm_duty, supply_voltage_mV,
      rx_seq_echo, _reserved) = struct.unpack("<BBhHBB", data)

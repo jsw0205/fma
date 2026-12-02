@@ -78,7 +78,7 @@ struct: `<BBhHBB`
 | applied_stop_mode | 0 | 8 | 1 | unsigned (0=disabled,1=flat,2=hold — **req_stop_mode랑 숫자는 같아도 의미 다름**, 아래 참고) |
 | fault_flags | 8 | 8 | 1 | unsigned (비트필드, 아래) |
 | steer_pwm_duty | 16 | 16 | 1 | signed |
-| supply_voltage_mV | 32 | 16 | 1 | unsigned (**미구현 예약 필드 — 항상 0**) |
+| supply_voltage_mV | 32 | 16 | 1 | unsigned (**미구현 — 항상 0**) |
 | rx_seq_echo | 48 | 8 | 1 | unsigned (`0x203.seq` 그대로 echo) |
 | reserved | 56 | 8 | 1 | unsigned |
 
@@ -116,7 +116,7 @@ struct: `<HhHH`
   `applied_stop_mode` mismatch 감지 + 경고 로그.
 - **펌웨어 쪽 `0x104` 송신은 구현돼 있고 2026-08-16 CANoe 로그로 확인함**
   (`Can_Comms_SendDiagStatus`). 목적은 펌웨어가 실제로 적용한 값을 CANoe에서
-  확인하는 것. `supply_voltage_mV`는 미구현 예약 필드라 항상 0.
+  확인하는 것. `supply_voltage_mV`는 미구현이라 항상 0.
 
 ## CANoe 채널 구성
 

@@ -84,7 +84,7 @@ CM_ BO_ 258 "구동 피드백 - 기존, 안 건드림.";
 CM_ BO_ 515 "2026-08-15 신규. 실제 제어엔 안 쓰임 - CONTROL(512)과 같은 틱에 같은 값으로 같이 쏘는 로깅/CANoe 가시성 전용 프레임. rpm/steer/stop_mode는 CONTROL(512)의 값을 그대로 미러링함.";
 CM_ SG_ 515 controller_id "그 틱에 실제로 운전권을 쥔 소스 - 상세 사유는 호스트의 arbiter_can_*.csv 로그 참고 (이 신호는 CANoe에서 한눈에 보는 용도, 세분화된 원인까지는 못 담음).";
 CM_ SG_ 515 seq "0-255 롤오버. DIAG_STATUS(260).rx_seq_echo로 그대로 되돌아옴 - 프레임 드롭/왕복 확인용.";
-CM_ BO_ 260 "2026-08-15 신규. AURIX가 펌웨어에 실제 적용한 값을 보고 (CANoe 확인용). supply_voltage_mV는 미구현 예약 필드(항상 0).";
+CM_ BO_ 260 "2026-08-15 신규. AURIX가 펌웨어에 실제 적용한 값을 보고 (CANoe 확인용). supply_voltage_mV는 미구현(항상 0).";
 CM_ SG_ 260 applied_stop_mode "펌웨어가 *실제로* 적용한 상태 - CONTROL_META(515).req_stop_mode와 다르면 명령이 안 먹힌 것. 주의: 이 신호의 0/1/2는 req_stop_mode의 0/1/2와 의미가 다름 (아래 VAL_ 참고) - 액추에이션 레이어가 StopHoldEnable 하나뿐이라 normal/hill을 구분 못해 재정의됨.";
 CM_ SG_ 260 fault_flags "비트필드. bit0(COMM_TIMEOUT)만 구현됨, 나머지 비트는 항상 0 (미구현, 아래 VAL_TABLE 참고).";
 CM_ SG_ 260 rx_seq_echo "CONTROL_META(515).seq를 그대로 되돌려줌.";
